@@ -1,0 +1,3179 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Atendo - Cliente</title>
+
+  <!-- NUEVO: WebSocket libraries -->
+  <script src="https://cdn.socket.io/4.6.1/socket.io.min.js"></script>
+  <script src="/atendo-ws.js"></script>
+  <!-- Archivos compartidos -->
+  <link rel="stylesheet" href="/public/css/atendo-common.css">
+
+  <style>
+        
+    /* Estilos específicos de Cliente */
+    body {
+      background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+      overflow-x: hidden;
+    }    
+
+    .container {
+      background: var(--bg-glass);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-radius: 24px;
+      border: 2px solid var(--border-glass);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.1) inset;
+      max-width: 500px;
+      width: 100%;
+      padding: 40px 30px;
+      text-align: center;
+      position: relative;
+      z-index: 1;
+      animation: fadeIn 0.5s ease-out;
+    }
+    
+    h1 {
+      color: var(--text-primary);
+      font-size: 32px;
+      font-weight: 700;
+      margin-bottom: 8px;
+      letter-spacing: -0.5px;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+    }
+
+    h2 {
+      color: var(--text-primary);
+      font-size: 24px;
+      font-weight: 700;
+      margin-bottom: 16px;
+    }
+
+    p {
+      color: var(--text-secondary);
+      font-size: 15px;
+      margin-bottom: 24px;
+      font-weight: 600;
+    }
+
+    .subtitle {
+      color: var(--text-secondary);
+      font-size: 16px;
+      margin-bottom: 20px;
+      font-weight: 600;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      padding: 16px 20px;
+      border: 2px solid rgba(255, 255, 255, 0.4);
+      border-radius: 16px;
+      font-size: 16px;
+      font-family: inherit;
+      background: rgba(255, 255, 255, 0.6);
+      backdrop-filter: blur(10px);
+      color: var(--text-primary);
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      margin-bottom: 16px;
+      font-weight: 600;
+    }
+
+    input::placeholder, textarea::placeholder {
+      color: var(--text-secondary);
+      opacity: 0.8;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      background: rgba(255, 255, 255, 0.9);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.3);
+    }
+
+    button {
+      width: 100%;
+      padding: 16px 24px;
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      color: white;
+      border: none;
+      border-radius: 16px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 16px;
+      font-family: inherit;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      box-shadow: 0 4px 15px rgba(37, 99, 235, 0.4);
+      position: relative;
+      overflow: hidden;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+    }
+
+    button + button {
+      margin-top: 12px;
+    }
+
+    .btn-secondary {
+      margin-top: 16px;
+      background: linear-gradient(135deg, #6b7280 0%, #4b5563 100%);
+      box-shadow: 0 4px 15px rgba(107, 114, 128, 0.3);
+    }
+
+    .btn-secondary:hover {
+      box-shadow: 0 8px 25px rgba(107, 114, 128, 0.4);
+    }
+
+    button::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+      transition: left 0.5s;
+    }
+
+    button:hover::before {
+      left: 100%;
+    }
+
+    button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 25px rgba(37, 99, 235, 0.5);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    .panel { display: none; }
+    .panel.active { display: block; animation: fadeIn 0.3s ease-out; }
+
+    .mesa-info {
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.15) 0%, rgba(124, 58, 237, 0.15) 100%);
+      padding: 20px;
+      border-radius: 16px;
+      margin-bottom: 24px;
+      border: 2px solid rgba(37, 99, 235, 0.3);
+    }
+
+    .mesa-info p {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      color: #1e40af;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+    }
+
+    .sesion-info {
+      background: linear-gradient(135deg, rgba(5, 150, 105, 0.15) 0%, rgba(4, 120, 87, 0.15) 100%);
+      padding: 16px 20px;
+      border-radius: 16px;
+      margin-bottom: 20px;
+      border-left: 4px solid var(--success);
+      font-size: 15px;
+      font-weight: 700;
+      color: #064e3b;
+      text-align: left;
+    }
+
+    .banner-demora {
+      background: linear-gradient(135deg, var(--warning) 0%, var(--warning-dark) 100%);
+      color: white;
+      padding: 16px 20px;
+      border-radius: 16px;
+      margin-bottom: 20px;
+      text-align: center;
+      font-size: 14px;
+      font-weight: 700;
+      box-shadow: 0 4px 15px rgba(234, 88, 12, 0.4);
+      animation: pulse 2s infinite;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+      border: 2px solid rgba(255, 255, 255, 0.3);
+    }
+
+    .banner-demora-icono {
+      font-size: 18px;
+      margin-right: 8px;
+    }    
+
+    .botones-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .btn-action {
+      padding: 24px 16px;
+      border: 2px solid rgba(255, 255, 255, 0.4);
+      background: rgba(255, 255, 255, 0.5);
+      backdrop-filter: blur(10px);
+      border-radius: 20px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--text-primary);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      min-height: 120px;
+    }
+
+    .btn-action:hover {
+      border-color: var(--primary);
+      background: rgba(255, 255, 255, 0.7);
+      transform: translateY(-4px);
+      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.3);
+    }
+
+    .btn-action:active {
+      transform: translateY(-2px);
+    }
+
+    .btn-action-emoji {
+      font-size: 40px;
+      line-height: 1;
+    }
+
+    .estado-alerta {
+      background: rgba(255, 255, 255, 0.7);
+      backdrop-filter: blur(10px);
+      border-radius: 20px;
+      padding: 24px;
+      margin-bottom: 20px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+      border-left: 4px solid var(--primary);
+      animation: slideIn 0.3s ease-out;
+      display: none;
+    }
+
+    .estado-alerta.visible {
+      display: block;
+    }    
+
+    .estado-alerta-titulo {
+      font-size: 13px;
+      color: var(--text-secondary);
+      font-weight: 700;
+      margin-bottom: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      text-align: left;
+    }
+
+    .estado-alerta-contenido {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      text-align: left;
+    }
+
+    .estado-badge {
+      font-size: 42px;
+      flex-shrink: 0;
+      animation: bounce-badge 2s infinite ease-in-out;
+    }
+
+    /* 🆕 NUEVO: Badge animado */
+    @keyframes bounce-badge {
+      0%, 100% { 
+        transform: translateY(0) scale(1); 
+      }
+      50% { 
+        transform: translateY(-8px) scale(1.1); 
+      }
+    }
+
+    /* Detener animación cuando está aceptada */
+    .estado-aceptada .estado-badge {
+      animation: none;
+    }
+
+    .estado-texto {
+      flex: 1;
+    }
+
+    .estado-principal {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 6px;
+      letter-spacing: -0.3px;
+    }
+
+    .estado-secundario {
+      font-size: 15px;
+      color: var(--text-secondary);
+      font-weight: 600;
+      margin-bottom: 6px;
+      line-height: 1.4;
+    }
+
+    .estado-tiempo {
+      font-size: 13px;
+      color: var(--text-secondary);
+      font-weight: 700;
+      background: rgba(0, 0, 0, 0.05);
+      padding: 4px 12px;
+      border-radius: 12px;
+      display: inline-block;
+      margin-top: 4px;
+    }
+
+    .estado-pendiente {
+      border-left-color: var(--warning);
+      background: rgba(234, 88, 12, 0.05);
+    }
+
+    .estado-atencion {
+      border-left-color: var(--info);
+      background: rgba(6, 182, 212, 0.05);
+    }
+
+    .estado-aceptada {
+      border-left-color: var(--success);
+      background: rgba(5, 150, 105, 0.05);
+    }
+
+    .success {
+      background: linear-gradient(135deg, var(--success) 0%, var(--success-dark) 100%);
+      color: white;
+      padding: 16px 20px;
+      border-radius: 16px;
+      margin: 16px 0;
+      font-weight: 700;
+      box-shadow: 0 4px 15px rgba(5, 150, 105, 0.4);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+      border: 2px solid rgba(255, 255, 255, 0.3);
+    }
+
+    .error {
+      background: linear-gradient(135deg, var(--error) 0%, var(--error-dark) 100%);
+      color: white;
+      padding: 16px 20px;
+      border-radius: 16px;
+      margin: 16px 0;
+      font-weight: 700;
+      box-shadow: 0 4px 15px rgba(220, 38, 38, 0.4);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+      border: 2px solid rgba(255, 255, 255, 0.3);
+    }
+
+    .warning {
+      background: linear-gradient(135deg, var(--warning) 0%, var(--warning-dark) 100%);
+      color: white;
+      padding: 16px 20px;
+      border-radius: 16px;
+      margin: 16px 0;
+      font-weight: 700;
+      box-shadow: 0 4px 15px rgba(234, 88, 12, 0.4);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+      border: 2px solid rgba(255, 255, 255, 0.3);
+    }
+
+    .contador-regresiva {
+      font-size: 72px;
+      font-weight: 700;
+      color: var(--primary);
+      margin: 24px 0;
+      text-shadow: 0 4px 8px rgba(37, 99, 235, 0.2);
+    }
+
+    .botones-opciones {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .btn-opcion {
+      width: 100%;
+      padding: 20px 24px;
+      border: 2px solid rgba(255, 255, 255, 0.4);
+      background: rgba(255, 255, 255, 0.5);
+      backdrop-filter: blur(10px);
+      border-radius: 20px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 16px;
+      color: var(--text-primary);
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
+    }
+
+    .btn-opcion:hover {
+      border-color: var(--primary);
+      background: rgba(255, 255, 255, 0.7);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.3);
+    }
+
+    .btn-opcion.primary {
+      background: linear-gradient(135deg, var(--success) 0%, var(--success-dark) 100%);
+      color: white;
+      border-color: var(--success);
+      box-shadow: 0 4px 15px rgba(5, 150, 105, 0.4);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+    }
+
+    .btn-opcion.primary:hover {
+      box-shadow: 0 8px 25px rgba(5, 150, 105, 0.5);
+    }
+
+    .encuesta-group {
+      margin-bottom: 24px;
+      text-align: left;
+    }
+
+    .encuesta-label {
+      font-size: 15px;
+      color: var(--text-primary);
+      margin-bottom: 12px;
+      display: block;
+      font-weight: 700;
+    }
+
+    .estrellas {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      margin: 16px 0;
+    }
+
+    .estrella {
+      font-size: 36px;
+      cursor: pointer;
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      opacity: 0.3;
+      filter: grayscale(1);
+    }
+
+    .estrella:hover {
+      transform: scale(1.2);
+      opacity: 0.7;
+      filter: grayscale(0);
+    }
+
+    .estrella.active {
+      color: #fbbf24;
+      opacity: 1;
+      filter: grayscale(0);
+      animation: star 0.3s ease-out;
+    }
+
+    @keyframes star {
+      0% { transform: scale(0.8); }
+      50% { transform: scale(1.2); }
+      100% { transform: scale(1); }
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 100px;
+    }
+
+    /* =====================================================
+       ESTILOS DE PRECUENTA
+       ===================================================== */
+
+    /* Botón de precuenta en panel principal */
+    .btn-precuenta {
+      width: 100%;
+      background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+      border: 2px solid rgba(255, 255, 255, 0.5);
+      border-radius: 16px;
+      padding: 16px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      margin-top: 16px;
+      margin-bottom: 16px;
+    }
+
+    .btn-precuenta:hover {
+      border-color: var(--primary);
+      background: rgba(255, 255, 255, 0.9);
+      transform: translateY(-2px);
+      box-shadow: 0 4px 15px rgba(37, 99, 235, 0.2);
+    }
+
+    .btn-precuenta-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn-precuenta-icon {
+      font-size: 22px;
+    }
+
+    .btn-precuenta-text {
+      font-weight: 700;
+      color: var(--text-primary);
+      font-size: 15px;
+    }
+
+    .btn-precuenta-total {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
+      color: white;
+      padding: 8px 14px;
+      border-radius: 20px;
+      font-weight: 700;
+      font-size: 14px;
+      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.3);
+    }
+
+    /* Badges de notificación */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 10px;
+      margin-left: 6px;
+      animation: badgePulse 0.3s ease-out;
+    }
+
+    @keyframes badgePulse {
+      0% { opacity: 0; transform: scale(0.5); }
+      50% { transform: scale(1.1); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+
+    .badge-nuevo {
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      color: white;
+    }
+
+    .badge-estado {
+      background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+      color: white;
+    }
+
+    .badge-mixto {
+      background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
+      color: white;
+    }
+
+    /* Panel de precuenta */
+    .precuenta-header {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    .precuenta-header h2 {
+      font-size: 22px;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .precuenta-mesa-label {
+      color: var(--text-secondary);
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    /* Leyenda de estados */
+    .leyenda-estados {
+      background: rgba(255, 255, 255, 0.6);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+    }
+
+    .leyenda-titulo {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 8px;
+    }
+
+    .leyenda-items {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .leyenda-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .leyenda-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    .leyenda-dot.pendiente { background: #eab308; }
+    .leyenda-dot.en_preparacion { background: #f97316; }
+    .leyenda-dot.listo { background: #22c55e; }
+    .leyenda-dot.entregado { background: #10b981; }
+
+    /* Cards de pedidos */
+    .pedido-card {
+      background: rgba(255, 255, 255, 0.8);
+      border: 2px solid rgba(255, 255, 255, 0.5);
+      border-radius: 16px;
+      margin-bottom: 14px;
+      overflow: hidden;
+    }
+
+    .pedido-header {
+      background: rgba(248, 250, 252, 0.8);
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(226, 232, 240, 0.5);
+    }
+
+    .pedido-header-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .pedido-icono {
+      font-size: 18px;
+    }
+
+    .pedido-info {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .pedido-titulo {
+      font-weight: 700;
+      color: var(--text-primary);
+      font-size: 13px;
+    }
+
+    .pedido-hora {
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .pedido-tiempo {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      background: rgba(255, 255, 255, 0.8);
+      padding: 5px 10px;
+      border-radius: 16px;
+      border: 1px solid rgba(226, 232, 240, 0.5);
+    }
+
+    .pedido-tiempo.entregado {
+      color: #10b981;
+      background: rgba(16, 185, 129, 0.1);
+      border-color: rgba(16, 185, 129, 0.3);
+    }
+
+    .pedido-tiempo .tiempo-icono {
+      font-size: 12px;
+    }
+
+    /* Items del pedido */
+    .pedido-items {
+      padding: 10px 14px;
+    }
+
+    .item-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px dashed rgba(226, 232, 240, 0.5);
+    }
+
+    .item-row:last-child {
+      border-bottom: none;
+    }
+
+    .item-left {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      flex: 1;
+    }
+
+    .item-estado {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+
+    .item-estado.pendiente { background: rgba(234, 179, 8, 0.15); }
+    .item-estado.en_preparacion { background: rgba(249, 115, 22, 0.15); }
+    .item-estado.listo { background: rgba(34, 197, 94, 0.15); }
+    .item-estado.entregado { background: rgba(16, 185, 129, 0.15); }
+    .item-estado.rectificando { background: rgba(251, 191, 36, 0.2); border: 1px solid #f59e0b; }
+
+    .item-rectificando {
+      background: rgba(251, 191, 36, 0.1);
+      border-left: 3px solid #f59e0b;
+      padding-left: 8px;
+    }
+
+    .badge-rectificando {
+      background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+      color: white;
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-size: 10px;
+      font-weight: 700;
+      margin-left: 8px;
+      animation: pulse 1.5s infinite;
+    }
+
+    .item-detalle {
+      flex: 1;
+    }
+
+    .item-nombre {
+      font-weight: 700;
+      color: var(--text-primary);
+      font-size: 13px;
+      margin-bottom: 2px;
+    }
+
+    .item-variante {
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .item-cantidad {
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .item-precio {
+      font-weight: 700;
+      color: var(--text-primary);
+      font-size: 13px;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    /* Subtotal del pedido */
+    .pedido-subtotal {
+      background: rgba(248, 250, 252, 0.8);
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-top: 1px solid rgba(226, 232, 240, 0.5);
+    }
+
+    .pedido-subtotal-label {
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .pedido-subtotal-valor {
+      color: var(--text-primary);
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    /* Estilos para pedidos de cortesía */
+    .pedido-card.cortesia {
+      border-left: 4px solid #10b981;
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.05) 0%, white 100%);
+    }
+
+    .badge-cortesia {
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      color: white;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 10px;
+      font-weight: 700;
+      margin-left: 8px;
+    }
+
+    .pedido-subtotal.cortesia {
+      background: rgba(16, 185, 129, 0.1);
+    }
+
+    .pedido-subtotal.cortesia .pedido-subtotal-label {
+      color: #059669;
+    }
+
+    .pedido-subtotal.cortesia .pedido-subtotal-valor {
+      color: #059669;
+    }
+
+    .item-precio.cortesia {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+    }
+
+    /* Total general */
+    .total-container {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
+      border-radius: 16px;
+      padding: 18px;
+      text-align: center;
+      margin-bottom: 14px;
+      box-shadow: 0 4px 15px rgba(37, 99, 235, 0.3);
+    }
+
+    .total-label {
+      color: rgba(255, 255, 255, 0.8);
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 4px;
+    }
+
+    .total-valor {
+      color: white;
+      font-size: 28px;
+      font-weight: 700;
+    }
+
+    /* Disclaimer */
+    .precuenta-disclaimer {
+      background: rgba(59, 130, 246, 0.08);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .precuenta-disclaimer-icon {
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+
+    .precuenta-disclaimer-text {
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.4;
+    }
+
+    /* Tooltip de botón inactivo */
+    .btn-tooltip {
+      background: #fef3c7;
+      border: 1px solid #fcd34d;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-tooltip-icon {
+      font-size: 14px;
+    }
+
+    .btn-tooltip-text {
+      color: #92400e;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    /* Botón pedir cuenta desde precuenta */
+    .btn-pedir-cuenta-precuenta {
+      width: 100%;
+      padding: 14px 18px;
+      border: none;
+      border-radius: 14px;
+      font-weight: 700;
+      font-size: 15px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      margin-bottom: 10px;
+    }
+
+    .btn-pedir-cuenta-precuenta.activo {
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      color: white;
+      box-shadow: 0 4px 15px rgba(16, 185, 129, 0.4);
+    }
+
+    .btn-pedir-cuenta-precuenta.activo:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(16, 185, 129, 0.5);
+    }
+
+    .btn-pedir-cuenta-precuenta.inactivo {
+      background: rgba(226, 232, 240, 0.8);
+      color: #94a3b8;
+      cursor: not-allowed;
+    }
+
+    .btn-pedir-cuenta-precuenta .btn-icono {
+      font-size: 16px;
+    }
+
+    /* Estado vacío */
+    .sin-pedidos {
+      text-align: center;
+      padding: 40px 20px;
+    }
+
+    .sin-pedidos-emoji {
+      font-size: 48px;
+      margin-bottom: 14px;
+    }
+
+    .sin-pedidos-titulo {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 8px;
+    }
+
+    .sin-pedidos-texto {
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    /* Modal de confirmación de cuenta */
+    .modal-total-box {
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.1) 0%, rgba(139, 92, 246, 0.1) 100%);
+      border-radius: 12px;
+      padding: 14px;
+      margin: 16px 0;
+    }
+
+    .modal-total-label {
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .modal-total-valor {
+      color: var(--primary);
+      font-size: 26px;
+      font-weight: 700;
+      margin-top: 4px;
+    }
+
+    @media (max-width: 480px) {
+      .container { padding: 32px 24px; }
+      h1 { font-size: 28px; }
+      .botones-grid { gap: 12px; }
+      .btn-action { min-height: 100px; padding: 20px 12px; }
+      .btn-action-emoji { font-size: 32px; }
+    }
+
+    /* Estado del proceso de pago */
+    .estado-pago-container {
+      background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+      border: 2px solid #7dd3fc;
+      border-radius: 16px;
+      padding: 16px;
+      margin: 16px 0;
+    }
+
+    .estado-pago-titulo {
+      font-size: 14px;
+      font-weight: 700;
+      color: #0369a1;
+      margin-bottom: 12px;
+      text-align: center;
+    }
+
+    .estado-pago-pasos {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+
+    .estado-paso {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 0;
+      position: relative;
+    }
+
+    .estado-paso:not(:last-child)::after {
+      content: '';
+      position: absolute;
+      left: 14px;
+      top: 36px;
+      width: 2px;
+      height: calc(100% - 20px);
+      background: #cbd5e1;
+    }
+
+    .estado-paso.completado:not(:last-child)::after {
+      background: #10b981;
+    }
+
+    .estado-paso.activo:not(:last-child)::after {
+      background: linear-gradient(to bottom, #10b981 50%, #cbd5e1 50%);
+    }
+
+    .estado-icono {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      flex-shrink: 0;
+      z-index: 1;
+      background: white;
+    }
+
+    .estado-paso.pendiente .estado-icono {
+      background: #f1f5f9;
+      color: #94a3b8;
+      border: 2px solid #cbd5e1;
+    }
+
+    .estado-paso.activo .estado-icono {
+      background: #fef3c7;
+      color: #d97706;
+      border: 2px solid #f59e0b;
+      animation: pulse-pago 2s infinite;
+    }
+
+    .estado-paso.completado .estado-icono {
+      background: #d1fae5;
+      color: #059669;
+      border: 2px solid #10b981;
+    }
+
+    @keyframes pulse-pago {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.4); }
+      50% { transform: scale(1.05); box-shadow: 0 0 0 8px rgba(245, 158, 11, 0); }
+    }
+
+    .estado-texto {
+      flex: 1;
+    }
+
+    .estado-texto-titulo {
+      font-size: 13px;
+      font-weight: 600;
+      color: #1e293b;
+    }
+
+    .estado-paso.pendiente .estado-texto-titulo {
+      color: #94a3b8;
+    }
+
+    .estado-paso.activo .estado-texto-titulo {
+      color: #d97706;
+    }
+
+    .estado-paso.completado .estado-texto-titulo {
+      color: #059669;
+    }
+
+    .estado-texto-desc {
+      font-size: 11px;
+      color: #64748b;
+      margin-top: 2px;
+    }
+
+    /* Modal de cierre de sesion */
+    .cierre-countdown-container {
+      background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+      border: 2px solid #f59e0b;
+      border-radius: 12px;
+      padding: 16px;
+      margin: 16px 0;
+    }
+
+    .cierre-countdown-texto {
+      font-size: 16px;
+      font-weight: 600;
+      color: #92400e;
+      margin: 0 0 12px 0;
+    }
+
+    #cierreCountdown {
+      font-size: 24px;
+      font-weight: 700;
+      color: #dc2626;
+    }
+
+    .cierre-progress-bar {
+      width: 100%;
+      height: 8px;
+      background: #fde68a;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .cierre-progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #f59e0b 0%, #dc2626 100%);
+      border-radius: 4px;
+      width: 100%;
+      transition: width 1s linear;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Panel de Acceso -->
+    <div id="panelAcceso" class="panel active">
+      <h1>🍽️ Atendo</h1>
+      <p style="margin-bottom: 20px;">Sistema de atención al cliente</p>
+      <input type="text" id="codigoMesa" placeholder="Código de mesa (M001, M002, M003, M004)" maxlength="10">
+      <button onclick="verificarMesa()">Continuar</button>
+    </div>
+
+    <!-- Panel de Nombre (primer comensal) -->
+    <div id="panelNombre" class="panel">
+      <h1>🍽️ Atendo</h1>
+      <p style="margin-bottom: 20px;">¿Cuál es tu nombre?</p>
+      <input type="text" id="nombreComensal" placeholder="Ingresa tu nombre" maxlength="30">
+      <button onclick="abrirSesion()">Abrir mesa</button>
+      <button onclick="volverAcceso()" class="btn-secondary">Volver</button>
+    </div>
+
+    <!-- Panel de Opción (siguientes comensales) -->
+    <div id="panelOpcion" class="panel">
+      <h1>🍽️ Atendo</h1>
+      <div id="sesionActivaInfo" style="background: linear-gradient(135deg, rgba(5, 150, 105, 0.15) 0%, rgba(4, 120, 87, 0.15) 100%); padding: 20px; border-radius: 16px; border-left: 4px solid var(--success); margin-bottom: 24px;">
+        <p style="color: #064e3b; font-weight: 700; margin-bottom: 8px; font-size: 15px;">✅ Mesa abierta por:</p>
+        <p style="color: #064e3b; font-size: 20px; font-weight: 700;" id="nombrePrincipal">-</p>
+      </div>
+      <div class="botones-opciones">
+        <button class="btn-opcion primary" onclick="mostrarPanelIncorporar()">✅ Vienes con ellos</button>
+        <button class="btn-opcion" onclick="mostrarPanelNombre()">🆕 Abrir nueva mesa</button>
+      </div>
+    </div>
+
+    <!-- Panel para incorporarse -->
+    <div id="panelIncorporar" class="panel">
+      <h1>🍽️ Atendo</h1>
+      <p class="subtitle">¿Cuál es tu nombre?</p>
+      <div style="background: linear-gradient(135deg, rgba(37, 99, 235, 0.15) 0%, rgba(124, 58, 237, 0.15) 100%); padding: 16px; border-radius: 16px; margin-bottom: 20px; border-left: 4px solid var(--info);">
+        <p style="color: var(--text-secondary); font-size: 14px; font-weight: 700;">Te unirás a la mesa de:</p>
+        <p style="color: var(--primary); font-size: 18px; font-weight: 700; margin-top: 4px;" id="nombrePrincipalIncorporar">-</p>
+      </div>
+      <input type="text" id="nombreComensalIncorporar" placeholder="Ingresa tu nombre" maxlength="30">
+      <button onclick="incorporarseSesion()">Unirse a la mesa</button>
+      <button class="btn-secondary" onclick="volverOpcion()">Volver</button>
+    </div>
+
+    <!-- Panel de Cierre (confirmación) -->
+    <div id="panelCierre" class="panel">
+      <h1>⚠️ Nueva sesión iniciada</h1>
+      <p style="margin-bottom: 20px;">Un nuevo comensal ha abierto sesión.</p>
+      <p style="margin-bottom: 20px; font-weight: 700;">Tu sesión se cerrará en:</p>
+      <div class="contador-regresiva" id="contadorCierre">5</div>
+      <p style="color: var(--text-secondary); font-size: 12px;">Vuelve a acceder para continuar</p>
+    </div>
+
+    <!-- Panel de Servicio -->
+    <div id="panelServicio" class="panel">
+      <div class="mesa-info">
+        <p>Mesa: <strong id="numeroMesa">-</strong></p>
+      </div>
+      <div class="sesion-info" id="sesionInfoServicio">
+        ✅ Sesión activa
+      </div>
+      <div id="estadoMensaje"></div>
+
+      <!-- Banner de demora -->
+      <div id="bannerDemora" style="display: none;"></div>
+
+      <!-- Estado de alerta en tiempo real -->
+      <div id="estadoAlerta" class="estado-alerta" style="display: none;">
+        <div class="estado-alerta-titulo">📋 Estado de tu solicitud</div>
+        <div class="estado-alerta-contenido">
+          <div class="estado-badge" id="estadoBadge">🔵</div>
+          <div class="estado-texto">
+            <div class="estado-principal" id="estadoPrincipal">-</div>
+            <div class="estado-secundario" id="estadoSecundario">-</div>
+            <div class="estado-tiempo" id="estadoTiempo"></div>
+          </div>
+        </div>
+        <button class="btn-cancelar-alerta" id="btnCancelarAlerta" onclick="mostrarModalCancelar()">
+          Cancelar solicitud
+        </button>
+      </div>
+
+      <div class="botones-grid">
+        <button class="btn-action" onclick="crearAlerta('consulta')"><div class="btn-action-emoji">📖</div><div>Pedir la carta</div></button>
+        <button class="btn-action" onclick="crearAlerta('listo_ordenar')"><div class="btn-action-emoji">📋</div><div>Listos para ordenar</div></button>
+        <button class="btn-action" onclick="crearAlerta('pedido_adicional')"><div class="btn-action-emoji">🍴</div><div>Pedido adicional</div></button>
+        <button class="btn-action" onclick="crearAlerta('solicitud_especial')"><div class="btn-action-emoji">⚠️</div><div>Llamar al mozo</div></button>
+        <button class="btn-action" onclick="crearAlerta('pedir_cuenta')"><div class="btn-action-emoji">💳</div><div>Pedir la cuenta</div></button>
+        <button class="btn-action" onclick="mostrarEncuesta()"><div class="btn-action-emoji">⭐</div><div>Dejar encuesta</div></button>
+      </div>
+      <!-- Botón de Precuenta -->
+      <div class="btn-precuenta" onclick="mostrarPrecuenta()">
+        <div class="btn-precuenta-left">
+          <span class="btn-precuenta-icon">🧾</span>
+          <span class="btn-precuenta-text">Ver mi consumo</span>
+          <span class="badge" id="badgePrecuenta" style="display: none;"></span>
+        </div>
+        <div class="btn-precuenta-total" id="totalPrecuentaBtn">S/. 0.00</div>
+      </div>
+      <button onclick="salir()">Salir</button>
+    </div>
+
+    <!-- Modal de confirmación para cancelar alerta -->
+    <div id="modalCancelarAlerta" class="modal-overlay" style="display: none;">
+      <div class="modal-container">
+        <div class="modal-icono">⚠️</div>
+        <h3 class="modal-titulo">¿Cancelar solicitud?</h3>
+        <p class="modal-mensaje">Si cancelas, deberás volver a llamar al mozo si lo necesitas.</p>
+        <div class="modal-botones">
+          <button class="modal-btn modal-btn-cancelar" onclick="cerrarModalCancelar()">No, volver</button>
+          <button class="modal-btn modal-btn-confirmar" onclick="confirmarCancelarAlerta()">Sí, cancelar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Panel de Encuesta -->
+    <div id="panelEncuesta" class="panel">
+      <h2 style="margin-bottom: 20px;">¿Cómo fue tu experiencia?</h2>
+
+      <div class="encuesta-group">
+        <label class="encuesta-label">Atención del personal</label>
+        <div class="estrellas" id="estrellas1">
+          <span class="estrella" onclick="calificar(1, 1)">⭐</span>
+          <span class="estrella" onclick="calificar(1, 2)">⭐</span>
+          <span class="estrella" onclick="calificar(1, 3)">⭐</span>
+          <span class="estrella" onclick="calificar(1, 4)">⭐</span>
+          <span class="estrella" onclick="calificar(1, 5)">⭐</span>
+        </div>
+      </div>
+
+      <div class="encuesta-group">
+        <label class="encuesta-label">Calidad de los platos</label>
+        <div class="estrellas" id="estrellas2">
+          <span class="estrella" onclick="calificar(2, 1)">⭐</span>
+          <span class="estrella" onclick="calificar(2, 2)">⭐</span>
+          <span class="estrella" onclick="calificar(2, 3)">⭐</span>
+          <span class="estrella" onclick="calificar(2, 4)">⭐</span>
+          <span class="estrella" onclick="calificar(2, 5)">⭐</span>
+        </div>
+      </div>
+
+      <div class="encuesta-group">
+        <label class="encuesta-label">Comentarios (opcional)</label>
+        <textarea id="comentarios" placeholder="Cuéntanos tu experiencia..."></textarea>
+      </div>
+
+      <button onclick="enviarEncuesta()">Enviar encuesta</button>
+      <button onclick="volverServicio()" class="btn-secondary">Volver</button>
+    </div>
+  
+  <!-- Panel de Precuenta -->
+  <div id="panelPrecuenta" class="panel">
+    <div class="precuenta-header">
+      <h2>🧾 Tu Consumo</h2>
+      <div class="precuenta-mesa-label" id="precuentaMesaLabel">Mesa -</div>
+    </div>
+
+    <!-- Leyenda de estados -->
+    <div class="leyenda-estados">
+      <div class="leyenda-titulo">Estado de tus pedidos</div>
+      <div class="leyenda-items">
+        <div class="leyenda-item">
+          <div class="leyenda-dot pendiente"></div>
+          <span>En cola</span>
+        </div>
+        <div class="leyenda-item">
+          <div class="leyenda-dot en_preparacion"></div>
+          <span>Preparando</span>
+        </div>
+        <div class="leyenda-item">
+          <div class="leyenda-dot listo"></div>
+          <span>Listo</span>
+        </div>
+        <div class="leyenda-item">
+          <div class="leyenda-dot entregado"></div>
+          <span>Entregado</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Lista de pedidos (se llena dinámicamente) -->
+    <div id="precuentaPedidos"></div>
+
+    <!-- Total -->
+    <div class="total-container" id="precuentaTotalContainer" style="display: none;">
+      <div class="total-label">Total estimado</div>
+      <div class="total-valor" id="precuentaTotal">S/. 0.00</div>
+    </div>
+
+    <!-- Disclaimer -->
+    <div class="precuenta-disclaimer" id="precuentaDisclaimer" style="display: none;">
+      <span class="precuenta-disclaimer-icon">ℹ️</span>
+      <span class="precuenta-disclaimer-text">Este es un estimado. El monto final puede variar según promociones o ajustes.</span>
+    </div>
+
+    <!-- Tooltip cuando no puede pedir cuenta -->
+    <div class="btn-tooltip" id="precuentaTooltip" style="display: none;">
+      <span class="btn-tooltip-icon">⏳</span>
+      <span class="btn-tooltip-text">Podrás pedir la cuenta cuando todos los items estén entregados</span>
+    </div>
+
+    <!-- Botón pedir cuenta -->
+    <button class="btn-pedir-cuenta-precuenta inactivo" id="btnPedirCuentaPrecuenta" onclick="pedirCuentaDesdePrecuenta()">
+      <span class="btn-icono">💳</span>
+      <span>Pedir la cuenta</span>
+    </button>
+
+    <!-- Estado del proceso de pago -->
+    <div class="estado-pago-container" id="estadoPagoContainer" style="display: none;">
+      <div class="estado-pago-titulo">📋 Estado de tu cuenta</div>
+      <div class="estado-pago-pasos" id="estadoPagoPasos"></div>
+    </div>
+
+    <button onclick="volverDesdePrecuenta()" class="btn-secondary">← Volver</button>
+  </div>
+</div>
+
+  <!-- Modal de cierre de sesión automático -->
+  <div id="modalCierreSesion" class="modal-overlay" style="display: none;">
+    <div class="modal-container" style="max-width: 360px;">
+      <div class="modal-icono">✅</div>
+      <h3 class="modal-titulo">¡Gracias por tu visita!</h3>
+      <p class="modal-mensaje">Tu cuenta ha sido pagada completamente.</p>
+
+      <div class="cierre-countdown-container">
+        <p class="cierre-countdown-texto">La sesión se cerrará en: <span id="cierreCountdown">45</span>s</p>
+        <div class="cierre-progress-bar">
+          <div class="cierre-progress-fill" id="cierreProgressFill"></div>
+        </div>
+      </div>
+
+      <div class="modal-botones" style="flex-direction: column; gap: 12px;">
+        <button class="modal-btn modal-btn-confirmar" onclick="cancelarCierreSesion()" style="width: 100%; background: linear-gradient(135deg, #10b981 0%, #059669 100%);">
+          🍽️ Quiero seguir consumiendo
+        </button>
+        <button class="modal-btn modal-btn-cancelar" onclick="cerrarSesionAhora()" style="width: 100%;">
+          👋 Cerrar sesión ahora
+        </button>
+      </div>
+
+      <p style="font-size: 12px; color: #64748b; margin-top: 16px;">¡Esperamos verte pronto! 🙏</p>
+    </div>
+  </div>
+
+  <!-- Modal de confirmación genérico -->
+  <div id="modalConfirmacion" class="modal-overlay" style="display: none;">
+    <div class="modal-container">
+      <div class="modal-icono" id="modalIcono">⚠️</div>
+      <h3 class="modal-titulo" id="modalTitulo">¿Confirmar acción?</h3>
+      <p class="modal-mensaje" id="modalMensaje">¿Estás seguro de realizar esta acción?</p>
+      <p class="modal-mensaje" id="modalDetalle" style="font-size: 13px; color: #94a3b8;"></p>
+      <div class="modal-botones">
+        <button id="modalCancelar" class="modal-btn modal-btn-cancelar">No, volver</button>
+        <button id="modalConfirmar" class="modal-btn modal-btn-confirmar">Sí, confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =====================================================
+    // FUNCIÓN MODAL DE CONFIRMACIÓN (usa atendo-common.css)
+    // =====================================================
+    function mostrarModal(opciones) {
+      return new Promise((resolve) => {
+        setTimeout(() => {
+          const modal = document.getElementById('modalConfirmacion');
+          const titulo = document.getElementById('modalTitulo');
+          const mensaje = document.getElementById('modalMensaje');
+          const detalle = document.getElementById('modalDetalle');
+          const icono = document.getElementById('modalIcono');
+          const btnConfirmar = document.getElementById('modalConfirmar');
+          const btnCancelar = document.getElementById('modalCancelar');
+
+          // Configurar contenido
+          if (icono) icono.textContent = opciones.icono || '⚠️';
+          titulo.textContent = opciones.titulo || '¿Confirmar acción?';
+          mensaje.textContent = opciones.mensaje || '¿Estás seguro?';
+          detalle.textContent = opciones.detalle || '';
+          detalle.style.display = opciones.detalle ? 'block' : 'none';
+
+          // Clonar botones para limpiar eventos anteriores
+          const nuevoConfirmar = btnConfirmar.cloneNode(true);
+          const nuevoCancelar = btnCancelar.cloneNode(true);
+          btnConfirmar.parentNode.replaceChild(nuevoConfirmar, btnConfirmar);
+          btnCancelar.parentNode.replaceChild(nuevoCancelar, btnCancelar);
+
+          // Configurar textos
+          nuevoConfirmar.textContent = opciones.textoConfirmar || 'Confirmar';
+          nuevoCancelar.textContent = opciones.textoCancelar || 'Cancelar';
+
+          // Ocultar botón cancelar si se solicita
+          if (opciones.ocultarCancelar) {
+            nuevoCancelar.style.display = 'none';
+          } else {
+            nuevoCancelar.style.display = '';
+          }
+
+          // Color del botón confirmar
+          if (opciones.colorBoton === 'verde') {
+            nuevoConfirmar.style.background = 'linear-gradient(135deg, #10b981 0%, #059669 100%)';
+          } else if (opciones.colorBoton === 'naranja') {
+            nuevoConfirmar.style.background = 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)';
+          } else if (opciones.colorBoton === 'rojo') {
+            nuevoConfirmar.style.background = 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)';
+          } else {
+            nuevoConfirmar.style.background = '';
+          }
+
+          let resuelto = false;
+
+          const cerrarModal = (resultado) => {
+            if (resuelto) return;
+            resuelto = true;
+            modal.classList.remove('visible');
+            setTimeout(() => {
+              modal.style.display = 'none';
+              resolve(resultado);
+            }, 300);
+          };
+
+          nuevoConfirmar.onclick = (e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            cerrarModal(true);
+          };
+
+          nuevoCancelar.onclick = (e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            cerrarModal(false);
+          };
+
+          modal.onclick = (e) => {
+            if (e.target === modal && !resuelto) {
+              cerrarModal(false);
+            }
+          };
+
+          modal.style.display = 'flex';
+          setTimeout(() => {
+            modal.classList.add('visible');
+          }, 10);
+        }, 50);
+      });
+    }
+
+    const API_URL = window.location.origin + '/api';
+    let mesaActual = null;
+    let sesionActual = null;
+    let calificaciones = { atencion: 0, platos: 0 };
+
+    let ws = null;
+    let usandoWebSocket = true;
+    let pollingFallback = null;
+
+    // Variables para actualización de tiempo
+    let alertaClienteActual = null;
+    let intervaloTiempoCliente = null;
+
+    // ✅ NUEVO: Auto-llenar código de mesa desde URL
+    window.addEventListener('DOMContentLoaded', () => {
+      const urlParams = new URLSearchParams(window.location.search);
+      const mesaParam = urlParams.get('mesa');
+
+      if (mesaParam) {
+        const inputCodigo = document.getElementById('codigoMesa');
+        if (inputCodigo) {
+          inputCodigo.value = mesaParam.toUpperCase();
+          // Opcional: verificar automáticamente
+          // verificarMesa();
+        }
+      }
+    });
+
+    // ===== ÚNICO CAMBIO: WEBSOCKET CORREGIDO =====
+    function inicializarWebSocket() {
+      try {
+        ws = new AtendoClienteWS(API_URL);
+
+        ws.on('connected', () => {
+          console.log('✅ WebSocket conectado exitosamente');
+          usandoWebSocket = true;
+
+          if (mesaActual && sesionActual) {
+            ws.registrarCliente(mesaActual.mesa_id, sesionActual.id);
+          }
+
+          if (ws.socket) {
+            ws.socket.on('registro_confirmado', (data) => {
+              console.log('✅ Backend confirmó registro:', data);
+            });
+
+            // CAMBIO: Capturar TODOS los eventos y procesarlos aquí
+            ws.socket.onAny(async (eventName, ...args) => {
+              console.log(`📨 Evento: "${eventName}"`, args);
+
+              const data = args[0];
+
+              // ✅ Eventos de alerta
+              if (eventName === 'alerta_creada' || 
+                  eventName === 'alerta_actualizada' || 
+                  eventName === 'alerta_atendida' || 
+                  eventName === 'alerta_cancelada') {
+
+                console.log('🔄 Evento de alerta detectado, consultando estado actual...');
+                await actualizarEstadoAlertasCliente();
+
+                // ✅ MEJORADO: Recargar precuenta para actualizar estado de cuenta
+                await cargarPrecuenta();
+
+                // Si es una alerta atendida, verificar si debemos cerrar sesion
+                if (eventName === 'alerta_atendida') {
+                  console.log('🧾 Alerta atendida, verificando si cerrar sesion...');
+                  await cargarPrecuenta();
+                  // Forzar verificación de cierre en vista principal
+                  verificarCierreAutomatico();
+                }
+              }
+
+              // ✅ Eventos de precuenta/pedidos
+              if (eventName === 'nuevo_pedido' || 
+                  eventName === 'pedido_creado' ||
+                  eventName === 'pedido_actualizado' || 
+                  eventName === 'pedido_cancelado' ||
+                  eventName === 'pedido_cortesia' ||
+                  eventName === 'pedido_urgente' ||
+                  eventName === 'item_devuelto' ||
+                  eventName === 'item_actualizado') {
+
+                console.log('🧾 Evento de pedido detectado, actualizando precuenta...');
+                manejarEventoPrecuenta(eventName, data);
+              }
+
+              // ✅ NUEVO: Evento de comprobante entregado por el mozo
+              if (eventName === 'comprobante_entregado') {
+                console.log('🧾✅ Comprobante entregado detectado:', data);
+                // Recargar precuenta para obtener el nuevo estado
+                await cargarPrecuenta();
+                // Verificar si todos los comprobantes están entregados para cerrar sesión
+                verificarCierreAutomatico();
+              }
+
+              // ✅ NUEVO: Eventos de cobro y comprobante para actualizar estado de cuenta
+              if (eventName === 'cobro_registrado') {
+                console.log('💰 Cobro registrado detectado:', data);
+                await cargarPrecuenta();
+              }
+
+              if (eventName === 'comprobante_listo') {
+                console.log('🧾 Comprobante listo detectado:', data);
+                await cargarPrecuenta();
+              }
+              
+            });
+          }
+        });
+
+        ws.on('connection_failed', () => {
+          console.warn('⚠️ WebSocket falló, usando polling');
+          usandoWebSocket = false;
+          iniciarPollingFallback();
+        });
+
+        ws.connect();
+
+      } catch (error) {
+        console.error('❌ Error inicializando WebSocket:', error);
+        iniciarPollingFallback();
+      }
+    }
+
+    // ✅ NUEVA FUNCIÓN: Consultar y mostrar solo la alerta MÁS ANTIGUA
+    async function actualizarEstadoAlertasCliente() {
+      if (!mesaActual || !sesionActual) {
+        console.log('⚠️ No hay mesa o sesión activa');
+        return;
+      }
+
+      try {
+        const response = await fetch(`${API_URL}/alertas/mesa/${mesaActual.mesa_id}`);
+        const alertas = await response.json();
+
+        console.log('📋 Todas las alertas de la mesa:', alertas);
+
+        // Filtrar solo alertas activas de esta sesión
+        const alertasFiltradas = alertas.filter(a => 
+          a.sesion_id === sesionActual.id && 
+          (a.estado === 'pendiente' || a.estado === 'en_atencion' || a.estado === 'aceptada')
+        );
+
+        console.log('✅ Alertas filtradas (activas de esta sesión):', alertasFiltradas);
+
+        // Ordenar por fecha de creación (más antigua primero) y tomar la primera
+        const alertaActual = alertasFiltradas
+          .sort((a, b) => new Date(a.creada_en) - new Date(b.creada_en))[0];
+
+        console.log('👁️ Alerta a mostrar (más antigua):', alertaActual);
+
+        const panelEstado = document.getElementById('estadoAlerta');
+
+        if (alertaActual) {
+          mostrarEstadoAlerta(alertaActual);
+          panelEstado.style.display = 'block';
+          panelEstado.classList.add('visible');
+        } else {
+          // No hay alertas activas
+          detenerContadorTiempoCliente();
+          panelEstado.style.display = 'none';
+          panelEstado.classList.remove('visible');
+          const bannerDemora = document.getElementById('bannerDemora');
+          if (bannerDemora) {
+            bannerDemora.style.display = 'none';
+          }
+        }
+      } catch (error) {
+        console.error('❌ Error al actualizar estado de alertas:', error);
+      }
+    }
+
+    function iniciarPollingFallback() {
+      if (!mesaActual || !sesionActual) return;
+
+      console.log('📡 Iniciando polling de respaldo...');
+
+      pollingFallback = setInterval(() => {
+        actualizarEstadoAlertasCliente();
+      }, 3000);
+    }
+
+    function detenerPolling() {
+      if (pollingFallback) {
+        clearInterval(pollingFallback);
+        pollingFallback = null;
+        console.log('🛑 Polling fallback detenido');
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      inicializarWebSocket();
+    });
+
+    function mostrarPanel(panelId) {
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      document.getElementById(panelId).classList.add('active');
+    }
+
+    // ✅ NUEVO: WebSocket para detectar sesiones creadas mientras el usuario está eligiendo
+    let wsVerificacion = null;
+
+    function inicializarWebSocketVerificacion() {
+      if (wsVerificacion) return; // Ya está conectado
+
+      try {
+        wsVerificacion = io(window.location.origin, {
+          transports: ['websocket', 'polling'],
+          reconnection: true
+        });
+
+        wsVerificacion.on('connect', () => {
+          console.log('🔍 WebSocket de verificación conectado');
+        });
+
+        // Escuchar evento de nueva sesión
+        wsVerificacion.on('sesion_creada', (data) => {
+          // Solo reaccionar si es de nuestra mesa
+          if (mesaActual && data.mesa_id === mesaActual.mesa_id) {
+            console.log('⚠️ Alguien más creó una sesión en esta mesa');
+
+            // Actualizar mesaActual con la nueva sesión
+            mesaActual.sesion_activa = {
+              id: data.id,
+              nombre_comensal_principal: data.nombre_comensal_principal,
+              comensales_incorporados: data.comensales_incorporados || []
+            };
+
+            // Mostrar opciones de incorporarse
+            document.getElementById('nombrePrincipal').textContent = data.nombre_comensal_principal;
+            mostrarPanel('panelOpcion');
+
+            // Mostrar mensaje informativo
+            mostrarModal({
+              icono: 'ℹ️',
+              titulo: 'Mesa abierta',
+              mensaje: `${data.nombre_comensal_principal} acaba de abrir esta mesa.`,
+              detalle: '¿Deseas unirte?',
+              textoConfirmar: 'Entendido',
+              ocultarCancelar: true
+            });
+          }
+        });
+
+        wsVerificacion.on('disconnect', () => {
+          console.log('❌ WebSocket de verificación desconectado');
+        });
+
+      } catch (error) {
+        console.error('Error en WebSocket de verificación:', error);
+      }
+    }
+
+    function desconectarWebSocketVerificacion() {
+      if (wsVerificacion) {
+        wsVerificacion.disconnect();
+        wsVerificacion = null;
+        console.log('🔌 WebSocket de verificación desconectado manualmente');
+      }
+    }
+
+    async function verificarMesa() {
+      const codigo = document.getElementById('codigoMesa').value.toUpperCase();
+      if (!codigo) { 
+        await mostrarModal({
+          icono: '⚠️',
+          titulo: 'Código requerido',
+          mensaje: 'Ingresa el código de la mesa',
+          textoConfirmar: 'Aceptar',
+          ocultarCancelar: true
+        });
+        return; 
+      }
+
+      try {
+        const response = await fetch(`${API_URL}/mesa/${codigo}`);
+        if (!response.ok) throw new Error('Mesa no encontrada');
+        const mesa = await response.json();
+        mesaActual = mesa;
+
+        // ✅ NUEVO: Conectar WebSocket para detectar cambios
+        inicializarWebSocketVerificacion();
+
+        if (mesa.sesion_activa) {
+          document.getElementById('nombrePrincipal').textContent = mesa.sesion_activa.nombre_comensal_principal;
+          mostrarPanel('panelOpcion');
+        } else {
+          mostrarPanel('panelNombre');
+        }
+      } catch (error) {
+        await mostrarModal({
+          icono: '❌',
+          titulo: 'Error',
+          mensaje: error.message,
+          textoConfirmar: 'Aceptar',
+          ocultarCancelar: true,
+          colorBoton: 'rojo'
+        });
+      }
+    }
+
+    function mostrarPanelIncorporar() {
+      document.getElementById('nombrePrincipalIncorporar').textContent = mesaActual.sesion_activa.nombre_comensal_principal;
+      mostrarPanel('panelIncorporar');
+    }
+
+    function volverOpcion() {
+      mostrarPanel('panelOpcion');
+      document.getElementById('nombreComensalIncorporar').value = '';
+    }
+
+    function mostrarPanelNombre() {
+      mostrarPanel('panelNombre');
+    }
+
+    async function abrirSesion() {
+      // ✅ NUEVO: Desconectar WebSocket de verificación
+      desconectarWebSocketVerificacion();
+
+      const nombre = document.getElementById('nombreComensal').value.trim();
+
+      if (!nombre) {
+        await mostrarModal({
+          icono: '⚠️',
+          titulo: 'Nombre requerido',
+          mensaje: 'Por favor ingresa tu nombre',
+          textoConfirmar: 'Aceptar',
+          ocultarCancelar: true
+        });
+        return;
+      }
+
+      try {
+        const response = await fetch(`${API_URL}/sesiones/crear`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            mesa_id: mesaActual.mesa_id,
+            nombre_comensal: nombre
+          })
+        });
+
+        if (response.ok) {
+          const sesion = await response.json();
+          sesionActual = sesion;
+          window.nombreComensalActual = nombre;
+          document.getElementById('numeroMesa').textContent = mesaActual.numero;
+          document.getElementById('sesionInfoServicio').textContent = `✅ Sesión abierta por: ${nombre}`;
+          mostrarPanel('panelServicio');
+
+          if (ws && ws.isConnected()) {
+            console.log('🔌 Registrando cliente en WebSocket...');
+            ws.registrarCliente(mesaActual.mesa_id, sesionActual.id);
+          } else {
+            console.log('📡 WebSocket no disponible, usando polling');
+            iniciarPollingFallback();
+          }
+        }
+      } catch (error) {
+        alert('Error al abrir sesión');
+      }
+    }
+
+    async function incorporarseSesion() {
+      // ✅ NUEVO: Desconectar WebSocket de verificación
+      desconectarWebSocketVerificacion();
+
+      const nombreIncorporado = document.getElementById('nombreComensalIncorporar').value.trim();
+
+      if (!nombreIncorporado) {
+        await mostrarModal({
+          icono: '⚠️',
+          titulo: 'Nombre requerido',
+          mensaje: 'Por favor ingresa tu nombre',
+          textoConfirmar: 'Aceptar',
+          ocultarCancelar: true
+        });
+        return;
+      }
+
+      try {
+        const response = await fetch(`${API_URL}/sesiones/${mesaActual.sesion_activa.id}/incorporar`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ 
+            nombre_comensal: nombreIncorporado 
+          })
+        });
+
+        if (response.ok) {
+          const sesion = await response.json();
+          sesionActual = sesion;
+          window.nombreComensalActual = nombreIncorporado;
+          document.getElementById('numeroMesa').textContent = mesaActual.numero;
+          document.getElementById('sesionInfoServicio').innerHTML = `✅ Te uniste a la mesa de: <strong>${sesion.nombre_comensal_principal}</strong>`;
+          mostrarPanel('panelServicio');
+
+          if (ws && ws.isConnected()) {
+            console.log('🔌 Registrando cliente en WebSocket...');
+            ws.registrarCliente(mesaActual.mesa_id, sesionActual.id);
+          } else {
+            console.log('📡 WebSocket no disponible, usando polling');
+            iniciarPollingFallback();
+          }
+        }
+      } catch (error) {
+        await mostrarModal({
+          icono: '❌',
+          titulo: 'Error',
+          mensaje: 'Error al incorporarse',
+          textoConfirmar: 'Aceptar',
+          ocultarCancelar: true,
+          colorBoton: 'rojo'
+        });
+      }
+    }
+
+    async function crearAlerta(tipo) {
+      if (!mesaActual || !sesionActual) return;
+      // ✅ NUEVO: Si pide la cuenta, resetear el flag de cierre cancelado
+      // para que el modal pueda aparecer de nuevo cuando se complete el pago
+      if (tipo === 'pedir_cuenta' || tipo === 'cuenta') {
+        cierreCanceladoPorUsuario = false;
+        console.log('🔄 Flag cierreCanceladoPorUsuario reseteado (nueva cuenta solicitada)');
+      }
+      try {
+        const response = await fetch(`${API_URL}/alertas`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            mesa_id: mesaActual.mesa_id,
+            sesion_id: sesionActual.id,
+            tipo,
+            prioridad: 'normal'
+          })
+        });
+
+        const msg = document.getElementById('estadoMensaje');
+
+        if (response.status === 429) {
+          const data = await response.json();
+          const tiempoRestante = data.tiempo_restante || 0;
+          const minutosRestantes = Math.floor(tiempoRestante / 60);
+          const segundosRestantes = tiempoRestante % 60;
+          const tiempoTexto = minutosRestantes > 0 
+            ? `${minutosRestantes}m ${segundosRestantes}s` 
+            : `${segundosRestantes}s`;
+
+          // ✅ MEJORADO: Mensaje más claro indicando que puede ver el estado arriba
+          msg.innerHTML = `<div class="warning">⚡ <strong>Solicitud ya enviada</strong><br><br>Un compañero de tu mesa ya llamó al mozo hace ${data.tiempo_transcurrido ? Math.floor(data.tiempo_transcurrido / 60) : 0}m.<br><br>Puedes ver el estado abajo ⬇️</div>`;
+
+          // ✅ NUEVO: Forzar actualización inmediata para mostrar la alerta existente
+          setTimeout(() => {
+            actualizarEstadoAlertasCliente();
+          }, 500);
+
+          setTimeout(() => { msg.innerHTML = ''; }, 5000);
+          return;
+        }
+
+        if (response.ok) {
+          msg.innerHTML = '<div class="success">✅ Solicitud enviada</div>';
+          setTimeout(() => { msg.innerHTML = ''; }, 3000);
+        } else {
+          msg.innerHTML = '<div class="error">❌ Error al enviar</div>';
+          setTimeout(() => { msg.innerHTML = ''; }, 3000);
+        }
+      } catch (error) {
+        const msg = document.getElementById('estadoMensaje');
+        msg.innerHTML = '<div class="error">❌ Error de conexión</div>';
+        setTimeout(() => { msg.innerHTML = ''; }, 3000);
+      }
+    }
+
+    function mostrarEncuesta() {
+      calificaciones = { atencion: 0, platos: 0 };
+      document.querySelectorAll('.estrella').forEach(e => e.classList.remove('active'));
+      document.getElementById('comentarios').value = '';
+      mostrarPanel('panelEncuesta');
+    }
+
+    function calificar(tipo, valor) {
+      if (tipo === 1) {
+        calificaciones.atencion = valor;
+        document.querySelectorAll('#estrellas1 .estrella').forEach((e, i) => {
+          e.classList.toggle('active', i < valor);
+        });
+      } else {
+        calificaciones.platos = valor;
+        document.querySelectorAll('#estrellas2 .estrella').forEach((e, i) => {
+          e.classList.toggle('active', i < valor);
+        });
+      }
+    }
+
+    async function enviarEncuesta() {
+      if (calificaciones.atencion === 0 || calificaciones.platos === 0) {
+        await mostrarModal({
+          icono: '⭐',
+          titulo: 'Calificación incompleta',
+          mensaje: 'Por favor califica ambas categorías',
+          textoConfirmar: 'Aceptar',
+          ocultarCancelar: true
+        });
+        return;
+      }
+
+      try {
+        await fetch(`${API_URL}/encuestas`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            mesa_id: mesaActual.mesa_id,
+            sesion_id: sesionActual.id,
+            calificacion_atencion: calificaciones.atencion,
+            calificacion_platos: calificaciones.platos,
+            comentarios: document.getElementById('comentarios').value
+          })
+        });
+
+        const msg = document.getElementById('estadoMensaje');
+        msg.innerHTML = '<div class="success">✅ ¡Gracias por tu feedback!</div>';
+        setTimeout(() => volverServicio(), 2000);
+      } catch (error) {
+        await mostrarModal({
+          icono: '❌',
+          titulo: 'Error',
+          mensaje: 'Error al enviar encuesta',
+          textoConfirmar: 'Aceptar',
+          ocultarCancelar: true,
+          colorBoton: 'rojo'
+        });
+      }
+    }
+
+    function volverServicio() {
+      mostrarPanel('panelServicio');
+    }
+
+    async function salir() {
+      const confirmado = await mostrarModal({
+        icono: '👋',
+        titulo: '¿Salir?',
+        mensaje: '¿Estás seguro que deseas salir?',
+        textoConfirmar: 'Sí, salir',
+        textoCancelar: 'Cancelar'
+      });
+
+      if (!confirmado) {
+        return;
+      }
+
+      detenerPolling();
+      detenerContadorTiempoCliente();
+
+      if (ws) {
+        ws.disconnect();
+      }
+
+      if (!sesionActual) return;
+
+      const nombreActual = window.nombreComensalActual || '';
+
+      try {
+        const response = await fetch(`${API_URL}/sesiones/${sesionActual.id}/cerrar`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ 
+            comensal_nombre: nombreActual 
+          })
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+
+          if (data.cambio_titular) {
+            const msg = document.getElementById('estadoMensaje');
+            msg.innerHTML = `<div class="warning">⚠️ ${data.notificacion}</div>`;
+
+            setTimeout(() => {
+              mesaActual = null;
+              sesionActual = null;
+              document.getElementById('codigoMesa').value = '';
+              document.getElementById('nombreComensal').value = '';
+              mostrarPanel('panelAcceso');
+            }, 3000);
+          } else if (data.cierre_completo) {
+            mesaActual = null;
+            sesionActual = null;
+            document.getElementById('codigoMesa').value = '';
+            document.getElementById('nombreComensal').value = '';
+            mostrarPanel('panelAcceso');
+          } else {
+            mesaActual = null;
+            sesionActual = null;
+            document.getElementById('codigoMesa').value = '';
+            document.getElementById('nombreComensal').value = '';
+            mostrarPanel('panelAcceso');
+          }
+        }
+      } catch (error) {
+        await mostrarModal({
+          icono: '❌',
+          titulo: 'Error',
+          mensaje: 'Error al salir',
+          textoConfirmar: 'Aceptar',
+          ocultarCancelar: true,
+          colorBoton: 'rojo'
+        });
+      }
+    }
+
+    function volverAcceso() {
+      mostrarPanel('panelAcceso');
+      document.getElementById('nombreComensal').value = '';
+    }
+
+    function mostrarEstadoAlerta(alerta) {
+      console.log('🎨 mostrarEstadoAlerta llamada con:', alerta);
+
+      // ✅ NUEVO: Animación suave al actualizar
+      const panelAnimacion = document.getElementById('estadoAlerta');
+      panelAnimacion.style.opacity = '0';
+      panelAnimacion.style.transform = 'translateY(-10px)';
+
+      setTimeout(() => {
+        panelAnimacion.style.transition = 'all 0.3s ease-out';
+        panelAnimacion.style.opacity = '1';
+        panelAnimacion.style.transform = 'translateY(0)';
+      }, 50);
+
+      // Guardar alerta actual
+      alertaClienteActual = alerta;
+
+      // Detener intervalo anterior
+      if (intervaloTiempoCliente) {
+        clearInterval(intervaloTiempoCliente);
+      }
+
+      // Renderizar alerta
+      renderizarEstadoAlerta(alerta);
+
+      // Iniciar contador de tiempo cada segundo
+      intervaloTiempoCliente = setInterval(() => {
+        if (alertaClienteActual) {
+          actualizarTiempoCliente();
+        }
+      }, 1000);
+    }
+
+    function renderizarEstadoAlerta(alerta) {
+      const ahora = new Date();
+      const creada = new Date(alerta.creada_en);
+      const diffSeg = Math.floor((ahora - creada) / 1000);
+      const minutos = Math.floor(diffSeg / 60);
+      const segundos = diffSeg % 60;
+      const tiempoTexto = minutos > 0 ? `Hace ${minutos}m ${segundos}s` : `Hace ${segundos}s`;
+
+      const cincoMinutos = 5 * 60;
+      const bannerDemora = document.getElementById('bannerDemora');
+
+      if (diffSeg >= cincoMinutos && alerta.estado !== 'atendida' && alerta.estado !== 'aceptada') {
+        bannerDemora.style.display = 'block';
+        bannerDemora.className = 'banner-demora';
+        bannerDemora.innerHTML = '<span class="banner-demora-icono">⚠️</span>Sabemos que estás esperando... ¡Ya casi llega tu mozo! Gracias por tu paciencia 🙏';
+      } else {
+        bannerDemora.style.display = 'none';
+      }
+
+      let nombreTipo;
+      if (alerta.tipo === 'modulo_listo' && alerta.modulo_nombre) {
+        nombreTipo = `${alerta.modulo_icono || '📦'} ${alerta.modulo_nombre}`;
+      } else {
+        const tiposTexto = {
+          'listo_ordenar': 'Listos para ordenar',
+          'consulta': 'Pedir carta',
+          'pedido_adicional': 'Pedido adicional',
+          'pedir_cuenta': 'Pedir cuenta',
+          'solicitud_especial': 'Llamar mozo',
+          'limpieza': 'Limpieza de mesa'
+        };
+        nombreTipo = tiposTexto[alerta.tipo] || alerta.tipo;
+      }
+
+      const panel = document.getElementById('estadoAlerta');
+      const badge = document.getElementById('estadoBadge');
+      const principal = document.getElementById('estadoPrincipal');
+      const secundario = document.getElementById('estadoSecundario');
+      const tiempo = document.getElementById('estadoTiempo');
+
+      panel.className = 'estado-alerta visible';
+
+      let colorBorde = '';
+      if (alerta.tipo === 'modulo_listo' && alerta.modulo_color) {
+        colorBorde = alerta.modulo_color;
+      }
+
+      switch(alerta.estado) {
+        case 'pendiente':
+        panel.classList.add('estado-pendiente');
+        if (colorBorde) panel.style.borderLeftColor = colorBorde;
+        badge.textContent = '⏳';
+        principal.textContent = `${nombreTipo}`;
+
+        // ✅ NUEVO: Mensaje personalizado según tiempo de espera
+        const nombreMozo = alerta.mozo_nombre || 'Un mozo';
+        let mensajePendiente;
+
+        if (minutos < 1) {
+          mensajePendiente = `👨‍🍳 ${nombreMozo} lo atenderá en breve`;
+        } else if (minutos < 3) {
+          mensajePendiente = `${nombreMozo} lo atenderá pronto<br><small style="opacity: 0.7; font-size: 13px;">Está terminando con otra mesa</small>`;
+        } else {
+          mensajePendiente = `${nombreMozo} terminará pronto y lo atenderá<br><small style="opacity: 0.7; font-size: 13px;">Gracias por su paciencia</small>`;
+        }
+
+        secundario.innerHTML = mensajePendiente;
+        tiempo.textContent = tiempoTexto;
+        break;
+      
+      case 'en_atencion':
+        panel.classList.add('estado-atencion');
+        if (colorBorde) panel.style.borderLeftColor = colorBorde;
+        badge.textContent = '👀';
+        principal.textContent = `${nombreTipo} - ¡Visto!`;
+        secundario.textContent = alerta.mozo_nombre ? `${alerta.mozo_nombre} vio tu solicitud` : 'Un mozo vio tu solicitud';
+        tiempo.textContent = tiempoTexto;
+        break;
+
+      case 'aceptada':
+        panel.classList.add('estado-aceptada');
+        if (colorBorde) panel.style.borderLeftColor = colorBorde;
+        badge.textContent = '✅';
+        principal.textContent = `¡Perfecto! ${nombreTipo}`;
+
+        if (alerta.tipo === 'modulo_listo') {
+          secundario.textContent = alerta.mozo_nombre ? `${alerta.mozo_nombre} va por tu pedido ahora mismo 🚀` : '¡Un mozo va por tu pedido! 🚀';
+        } else {
+          secundario.textContent = alerta.mozo_nombre ? `${alerta.mozo_nombre} ya va hacia tu mesa 🚀` : '¡Un mozo ya va hacia ti! 🚀';
+        }
+
+        tiempo.textContent = tiempoTexto;
+
+        // 🆕 NUEVO: Activar animación de celebración
+        panel.classList.add('celebrating');
+        setTimeout(() => {
+          panel.classList.remove('celebrating');
+        }, 1000);
+        break;
+
+        case 'atendida':
+          detenerContadorTiempoCliente();
+          panel.classList.remove('visible');
+          const bannerDemora2 = document.getElementById('bannerDemora');
+          if (bannerDemora2) {
+            bannerDemora2.style.display = 'none';
+          }
+          break;
+      }
+    }
+
+    function actualizarTiempoCliente() {
+      if (!alertaClienteActual) return;
+
+      const ahora = new Date();
+      const creada = new Date(alertaClienteActual.creada_en);
+      const diffSeg = Math.floor((ahora - creada) / 1000);
+      const minutos = Math.floor(diffSeg / 60);
+      const segundos = diffSeg % 60;
+      const tiempoTexto = minutos > 0 ? `Hace ${minutos}m ${segundos}s` : `Hace ${segundos}s`;
+
+      const tiempo = document.getElementById('estadoTiempo');
+      const secundario = document.getElementById('estadoSecundario');
+      const bannerDemora = document.getElementById('bannerDemora');
+
+      if (!tiempo) return;
+
+      // Actualizar texto del tiempo
+      tiempo.textContent = tiempoTexto;
+
+      // ✅ NUEVO: Actualizar mensaje dinámicamente según el tiempo (SOLO si está pendiente)
+      if (alertaClienteActual.estado === 'pendiente' && secundario) {
+        const nombreMozo = alertaClienteActual.mozo_nombre || 'Un mozo';
+        let mensajePendiente;
+
+        if (minutos < 1) {
+          mensajePendiente = `👨‍🍳 ${nombreMozo} lo atenderá en breve`;
+        } else if (minutos < 3) {
+          mensajePendiente = `${nombreMozo} lo atenderá pronto<br><small style="opacity: 0.7; font-size: 13px;">Está terminando con otra mesa</small>`;
+        } else {
+          mensajePendiente = `${nombreMozo} terminará pronto y lo atenderá<br><small style="opacity: 0.7; font-size: 13px;">Gracias por su paciencia</small>`;
+        }
+
+        secundario.innerHTML = mensajePendiente;
+      }
+
+      // Actualizar banner de demora (5+ minutos)
+      const cincoMinutos = 5 * 60;
+      if (diffSeg >= cincoMinutos && alertaClienteActual.estado !== 'atendida' && alertaClienteActual.estado !== 'aceptada') {
+        if (bannerDemora) {
+          bannerDemora.style.display = 'block';
+          bannerDemora.className = 'banner-demora';
+          bannerDemora.innerHTML = '<span class="banner-demora-icono">⚠️</span>Sabemos que estás esperando... ¡Ya casi llega tu mozo! Gracias por tu paciencia 🙏';
+        }
+      } else {
+        if (bannerDemora) {
+          bannerDemora.style.display = 'none';
+        }
+      }
+    }
+
+    function detenerContadorTiempoCliente() {
+      if (intervaloTiempoCliente) {
+        clearInterval(intervaloTiempoCliente);
+        intervaloTiempoCliente = null;
+      }
+      alertaClienteActual = null;
+    }
+
+    // =====================================================
+    // FUNCIONES PARA CANCELAR ALERTA
+    // =====================================================
+
+    function mostrarModalCancelar() {
+      const modal = document.getElementById('modalCancelarAlerta');
+      modal.style.display = 'flex';
+      setTimeout(() => {
+        modal.classList.add('visible');
+      }, 10);
+    }
+
+    function cerrarModalCancelar() {
+    const modal = document.getElementById('modalCancelarAlerta');
+      modal.classList.remove('visible');
+      setTimeout(() => {
+        modal.style.display = 'none';
+      }, 300);
+    }
+
+    async function confirmarCancelarAlerta() {
+      if (!alertaClienteActual || !sesionActual) {
+        cerrarModalCancelar();
+        return;
+      }
+
+      const btnConfirmar = document.querySelector('.modal-btn-confirmar');
+      btnConfirmar.disabled = true;
+      btnConfirmar.textContent = 'Cancelando...';
+
+      try {
+        const response = await fetch(`${API_URL}/alertas/${alertaClienteActual.id}/cancelar-cliente`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            sesion_id: sesionActual.id
+          })
+        });
+
+        if (response.ok) {
+          cerrarModalCancelar();
+          
+          // Ocultar panel de estado
+          const panelEstado = document.getElementById('estadoAlerta');
+          panelEstado.style.display = 'none';
+          panelEstado.classList.remove('visible');
+
+          // Ocultar banner de demora
+          const bannerDemora = document.getElementById('bannerDemora');
+          if (bannerDemora) {
+            bannerDemora.style.display = 'none';
+          }
+
+          // Detener contador
+          detenerContadorTiempoCliente();
+
+          // Mostrar mensaje de éxito
+          const msg = document.getElementById('estadoMensaje');
+          msg.innerHTML = '<div class="success">✅ Solicitud cancelada</div>';
+          setTimeout(() => { msg.innerHTML = ''; }, 3000);
+
+        } else {
+          const data = await response.json();
+          await mostrarModal({
+            icono: '❌',
+            titulo: 'Error',
+            mensaje: data.error || 'Error al cancelar',
+            textoConfirmar: 'Aceptar',
+            ocultarCancelar: true,
+            colorBoton: 'rojo'
+          });
+        }
+      } catch (error) {
+        console.error('Error al cancelar alerta:', error);
+        await mostrarModal({
+          icono: '❌',
+          titulo: 'Error',
+          mensaje: 'Error de conexión',
+          textoConfirmar: 'Aceptar',
+          ocultarCancelar: true,
+          colorBoton: 'rojo'
+        });
+      } finally {
+        btnConfirmar.disabled = false;
+        btnConfirmar.textContent = 'Sí, cancelar';
+      }
+    }
+
+    // =====================================================
+    // FUNCIONES DE PRECUENTA
+    // =====================================================
+
+    let precuentaData = null;
+    let ultimaVistaPrecuenta = localStorage.getItem('ultimaVistaPrecuenta_' + (sesionActual?.id || '')) || 0;
+    let contadorNuevosItems = 0;
+    let contadorCambiosEstado = 0;
+    let cronometrosPedidos = {};
+
+    // Cargar precuenta desde el servidor
+    async function cargarPrecuenta() {
+      if (!sesionActual) return null;
+
+      try {
+        const response = await fetch(`${API_URL}/cliente/precuenta/${sesionActual.id}`);
+        if (response.ok) {
+          precuentaData = await response.json();
+          actualizarBadgePrecuenta();
+          actualizarTotalBoton();
+
+          // ✅ NUEVO: Si el panel de precuenta está visible, actualizar la vista en tiempo real
+          const panelPrecuenta = document.getElementById('panelPrecuenta');
+          if (panelPrecuenta && panelPrecuenta.classList.contains('active')) {
+            console.log('📊 Precuenta visible, actualizando vista en tiempo real...');
+            renderizarPrecuenta();
+          }
+
+          // Verificar si se debe cerrar la sesion automaticamente
+          verificarCierreAutomatico();
+
+          return precuentaData;
+        }
+      } catch (error) {
+        console.error('Error al cargar precuenta:', error);
+      }
+      return null;
+    }
+
+    // Actualizar el total en el botón principal
+    function actualizarTotalBoton() {
+      const totalBtn = document.getElementById('totalPrecuentaBtn');
+      if (totalBtn && precuentaData) {
+        totalBtn.textContent = `S/. ${precuentaData.total.toFixed(2)}`;
+      }
+    }
+    
+    // Actualizar badge de notificación
+    function actualizarBadgePrecuenta() {
+      const badge = document.getElementById('badgePrecuenta');
+      if (!badge) return;
+
+      // Resetear si no hay cambios
+      if (contadorNuevosItems === 0 && contadorCambiosEstado === 0) {
+        // Verificar si todo está entregado
+        if (precuentaData && precuentaData.todosEntregados && precuentaData.cantidadItems > 0) {
+          badge.className = 'badge badge-nuevo';
+          badge.textContent = '✓ Todo listo';
+          badge.style.display = 'inline-flex';
+        } else {
+          badge.style.display = 'none';
+        }
+        return;
+      }
+
+      // Mostrar badge según tipo de cambio
+      if (contadorNuevosItems > 0 && contadorCambiosEstado > 0) {
+        // Mixto
+        badge.className = 'badge badge-mixto';
+        badge.textContent = `+${contadorNuevosItems} • ${contadorCambiosEstado} actualizado${contadorCambiosEstado > 1 ? 's' : ''}`;
+      } else if (contadorNuevosItems > 0) {
+        // Solo nuevos
+        badge.className = 'badge badge-nuevo';
+        badge.textContent = `+${contadorNuevosItems} nuevo${contadorNuevosItems > 1 ? 's' : ''}`;
+      } else if (contadorCambiosEstado > 0) {
+        // Solo cambios de estado
+        badge.className = 'badge badge-estado';
+        badge.textContent = `${contadorCambiosEstado} actualizado${contadorCambiosEstado > 1 ? 's' : ''}`;
+      }
+
+      badge.style.display = 'inline-flex';
+    }
+
+    // Mostrar panel de precuenta
+    async function mostrarPrecuenta() {
+      // Cargar datos frescos
+      await cargarPrecuenta();
+
+      if (!precuentaData) {
+        await mostrarModal({
+          icono: '❌',
+          titulo: 'Error',
+          mensaje: 'No se pudo cargar la información',
+          textoConfirmar: 'Aceptar',
+          ocultarCancelar: true
+        });
+        return;
+      }
+
+      // Marcar como visto
+      ultimaVistaPrecuenta = Date.now();
+      localStorage.setItem('ultimaVistaPrecuenta_' + sesionActual.id, ultimaVistaPrecuenta);
+      contadorNuevosItems = 0;
+      contadorCambiosEstado = 0;
+      actualizarBadgePrecuenta();
+
+      // Renderizar
+      renderizarPrecuenta();
+
+      // Cambiar panel
+      mostrarPanel('panelPrecuenta');
+    }
+
+    // Renderizar la precuenta
+    function renderizarPrecuenta() {
+      const contenedor = document.getElementById('precuentaPedidos');
+      const totalContainer = document.getElementById('precuentaTotalContainer');
+      const totalValor = document.getElementById('precuentaTotal');
+      const disclaimer = document.getElementById('precuentaDisclaimer');
+      const tooltip = document.getElementById('precuentaTooltip');
+      const btnCuenta = document.getElementById('btnPedirCuentaPrecuenta');
+      const mesaLabel = document.getElementById('precuentaMesaLabel');
+
+      // ✅ NUEVO: Detener cronómetros existentes antes de re-renderizar
+      detenerTodosCronometros();
+
+      // Info de mesa
+      if (mesaLabel && mesaActual) {
+        mesaLabel.textContent = `Mesa ${mesaActual.numero}${mesaActual.zona ? ' • ' + mesaActual.zona : ''}`;
+      }
+
+      // Sin pedidos
+      if (!precuentaData || precuentaData.pedidos.length === 0) {
+        contenedor.innerHTML = `
+          <div class="sin-pedidos">
+            <div class="sin-pedidos-emoji">🍽️</div>
+            <div class="sin-pedidos-titulo">Aún no hay pedidos</div>
+            <div class="sin-pedidos-texto">Cuando el mozo tome tu orden, aquí verás el detalle de tu consumo.</div>
+          </div>
+        `;
+        totalContainer.style.display = 'none';
+        disclaimer.style.display = 'none';
+        tooltip.style.display = 'none';
+        btnCuenta.style.display = 'none';
+        return;
+      }
+
+      // Renderizar pedidos
+      let html = '';
+      precuentaData.pedidos.forEach((pedido, index) => {
+        const icono = pedido.destino_modulo === 'bar' ? '🍹' : '🍳';
+        const hora = formatearHora(pedido.created_at);
+        const todosEntregados = pedido.items.every(item => item.estado === 'entregado');
+        const esCortesia = pedido.es_cortesia === 1;
+
+        html += `
+          <div class="pedido-card ${esCortesia ? 'cortesia' : ''}">
+            <div class="pedido-header">
+              <div class="pedido-header-left">
+                <span class="pedido-icono">${icono}</span>
+                <div class="pedido-info">
+                  <div class="pedido-titulo">Pedido #${index + 1} ${esCortesia ? '<span class="badge-cortesia">🎁 Cortesía</span>' : ''}</div>
+                  <div class="pedido-hora">${hora}</div>
+                </div>
+              </div>
+              <div class="pedido-tiempo ${todosEntregados ? 'entregado' : ''}" id="tiempo-pedido-${pedido.id}">
+                <span class="tiempo-icono">${todosEntregados ? '✔' : '⏱️'}</span>
+                <span class="tiempo-valor">${calcularTiempoTranscurrido(pedido.created_at, todosEntregados ? pedido.updated_at : null)}</span>
+              </div>
+            </div>
+            <div class="pedido-items">
+              ${pedido.items.map(item => renderizarItem(item, esCortesia)).join('')}
+            </div>
+            <div class="pedido-subtotal ${esCortesia ? 'cortesia' : ''}">
+              <span class="pedido-subtotal-label">${esCortesia ? 'Cortesía del restaurante' : 'Subtotal'}</span>
+              <span class="pedido-subtotal-valor">${esCortesia ? 'S/. 0.00' : 'S/. ' + pedido.subtotal.toFixed(2)}</span>
+            </div>
+          </div>
+        `;
+
+        // Iniciar cronómetro si no está entregado
+        if (!todosEntregados) {
+          iniciarCronometroPedido(pedido.id, pedido.created_at);
+        }
+      });
+
+      contenedor.innerHTML = html;
+
+      // Mostrar total
+      totalContainer.style.display = 'block';
+      totalValor.textContent = `S/. ${precuentaData.total.toFixed(2)}`;
+      disclaimer.style.display = 'flex';
+
+      // Obtener contenedor de estado de pago
+      const estadoPagoContainer = document.getElementById('estadoPagoContainer');
+      const estadoPagoPasos = document.getElementById('estadoPagoPasos');
+
+      // Determinar si mostrar el estado de pago
+      const estadoPago = precuentaData.estadoPago || 'sin_solicitar';
+      const hayPagoParcial = precuentaData.totalCobrado > 0 && precuentaData.totalPendiente > 0;
+
+      if (estadoPago !== 'sin_solicitar' || hayPagoParcial) {
+        // Mostrar barra de progreso de pago
+        estadoPagoContainer.style.display = 'block';
+        estadoPagoPasos.innerHTML = renderizarEstadoPago(estadoPago, hayPagoParcial);
+
+        // Si hay pago parcial, mostrar totales diferenciados
+        if (hayPagoParcial) {
+          totalValor.innerHTML = `
+            <div style="font-size: 14px; color: #10b981;">Pagado: S/. ${precuentaData.totalCobrado.toFixed(2)}</div>
+            <div style="font-size: 20px; color: #dc2626;">Pendiente: S/. ${precuentaData.totalPendiente.toFixed(2)}</div>
+          `;
+        }
+
+        // Ocultar boton si ya se solicito la cuenta (pero mostrar si hay pago parcial pendiente)
+        if (estadoPago !== 'sin_solicitar' && !hayPagoParcial) {
+          btnCuenta.style.display = 'none';
+          tooltip.style.display = 'none';
+        } else if (hayPagoParcial && precuentaData.todosEntregados) {
+          // Hay items pendientes de pago y estan entregados
+          btnCuenta.style.display = 'flex';
+          btnCuenta.className = 'btn-pedir-cuenta-precuenta activo';
+          btnCuenta.disabled = false;
+          btnCuenta.innerHTML = '<span class="btn-icono">💳</span><span>Pedir cuenta del resto</span>';
+          tooltip.style.display = 'none';
+        }
+      } else {
+        estadoPagoContainer.style.display = 'none';
+
+        // Boton de cuenta normal
+        btnCuenta.style.display = 'flex';
+        btnCuenta.innerHTML = '<span class="btn-icono">💳</span><span>Pedir la cuenta</span>';
+        if (precuentaData.todosEntregados) {
+          tooltip.style.display = 'none';
+          btnCuenta.className = 'btn-pedir-cuenta-precuenta activo';
+          btnCuenta.disabled = false;
+        } else {
+          tooltip.style.display = 'flex';
+          btnCuenta.className = 'btn-pedir-cuenta-precuenta inactivo';
+          btnCuenta.disabled = true;
+        }
+      }
+    }
+
+    // Renderizar los pasos del estado de pago
+    function renderizarEstadoPago(estado, hayPagoParcial) {
+      const pasos = [
+        { id: 'solicitada', titulo: 'Cuenta solicitada', desc: 'Tu solicitud fue recibida', icono: '📋' },
+        { id: 'procesando', titulo: 'Mozo procesando', desc: 'El mozo esta atendiendo tu pago', icono: '👤' },
+        { id: 'preparando', titulo: 'Preparando comprobante', desc: 'Caja esta emitiendo tu boleta/factura', icono: '🧾' },
+        { id: 'listo', titulo: 'Comprobante listo', desc: 'El mozo te lo entregara pronto', icono: '✅' }
+      ];
+
+      // Determinar que paso esta activo
+      let pasoActivo = -1;
+      switch(estado) {
+        case 'cuenta_solicitada': pasoActivo = 0; break;
+        case 'mozo_procesando': pasoActivo = 1; break;
+        case 'comprobante_en_preparacion': pasoActivo = 2; break;
+        case 'comprobante_listo': pasoActivo = 3; break;
+      }
+
+      return pasos.map((paso, index) => {
+        let clase = 'pendiente';
+        if (index < pasoActivo) clase = 'completado';
+        else if (index === pasoActivo) clase = 'activo';
+
+        return `
+          <div class="estado-paso ${clase}">
+            <div class="estado-icono">${index < pasoActivo ? '✓' : (index === pasoActivo ? paso.icono : '○')}</div>
+            <div class="estado-texto">
+              <div class="estado-texto-titulo">${paso.titulo}</div>
+              ${index === pasoActivo ? `<div class="estado-texto-desc">${paso.desc}</div>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Renderizar un item
+    function renderizarItem(item, esCortesiaPedido = false) {
+      const iconosEstado = {
+        'pendiente': '🟡',
+        'en_preparacion': '🔥',
+        'listo': '✅',
+        'entregado': '🍽️'
+      };
+
+      const estado = item.estado || 'pendiente';
+      let icono = iconosEstado[estado] || '🟡';
+      const esDevuelto = item.devuelto === 1;
+      const esPagado = item.cobrado === 1;
+      const esItemCortesia = item.es_cortesia === 1;
+      const esItemCancelado = item.cancelado === 1;
+
+      // Si esta devuelto, mostrar icono especial
+      let estadoClase = estado;
+      let badgeEspecial = '';
+      let badgePagado = '';
+      let estiloItem = '';
+
+      if (esItemCancelado) {
+        icono = '❌';
+        estadoClase = 'cancelado';
+        badgeEspecial = '<span style="background: #ef4444; color: white; font-size: 10px; padding: 2px 8px; border-radius: 10px; margin-left: 8px;">Cancelado</span>';
+        estiloItem = 'opacity: 0.5; text-decoration: line-through;';
+      } else if (esDevuelto) {
+        icono = '🔄';
+        estadoClase = 'rectificando';
+        badgeEspecial = '<span class="badge-rectificando">Rectificando</span>';
+      } else if (esItemCortesia) {
+        badgeEspecial = '<span style="background: #10b981; color: white; font-size: 10px; padding: 2px 8px; border-radius: 10px; margin-left: 8px;">🎁 Cortesía</span>';
+      }
+
+      if (esPagado) {
+        badgePagado = '<span style="background: #10b981; color: white; font-size: 10px; padding: 2px 8px; border-radius: 10px; margin-left: 8px;">Pagado</span>';
+        estiloItem = 'opacity: 0.6; background: #f0fdf4;';
+      }
+
+      const precioOriginal = (item.precio_unitario * item.cantidad).toFixed(2);
+
+      // Determinar si mostrar precio tachado (cortesía de pedido o de item)
+      const mostrarCortesia = esCortesiaPedido || esItemCortesia;
+      const mostrarCancelado = esItemCancelado;
+
+      return `
+        <div class="item-row ${esDevuelto ? 'item-rectificando' : ''}" style="${estiloItem}">
+          <div class="item-left">
+            <div class="item-estado ${estadoClase}">${esPagado ? '✔' : icono}</div>
+            <div class="item-detalle">
+              <div class="item-nombre">${item.producto_nombre} ${badgeEspecial}${badgePagado}</div>
+              ${item.variante_nombre ? `<div class="item-variante">${item.variante_nombre}</div>` : ''}
+              <div class="item-cantidad">${item.cantidad} ${item.cantidad > 1 ? 'unidades' : 'unidad'}</div>
+            </div>
+          </div>
+          <div class="item-precio ${mostrarCortesia || mostrarCancelado ? 'cortesia' : ''}">
+            ${mostrarCancelado ? '<s style="color: #94a3b8; font-size: 12px;">S/. ' + precioOriginal + '</s>' : 
+              (mostrarCortesia ? '<s style="color: #94a3b8; font-size: 12px;">S/. ' + precioOriginal + '</s> S/. 0.00' : 
+              'S/. ' + precioOriginal)}
+          </div>
+        </div>
+      `;
+    }
+
+    // Formatear hora
+    function formatearHora(fechaStr) {
+      let fecha;
+      if (typeof fechaStr === 'string') {
+        // Si no tiene 'Z' o timezone, agregar 'Z' para interpretarlo como UTC
+        if (!fechaStr.includes('Z') && !fechaStr.includes('+')) {
+          fecha = new Date(fechaStr.replace(' ', 'T') + 'Z');
+        } else {
+          fecha = new Date(fechaStr);
+        }
+      } else {
+        fecha = new Date(fechaStr);
+      }
+      return fecha.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', hour12: true });
+    }
+
+    // Calcular tiempo transcurrido
+    function calcularTiempoTranscurrido(inicio, fin = null) {
+      // Parsear fecha - SQLite devuelve formato "YYYY-MM-DD HH:MM:SS" sin zona horaria
+      let fechaInicio;
+      if (typeof inicio === 'string') {
+        // Si no tiene 'Z' o timezone, agregar 'Z' para interpretarlo como UTC
+        if (!inicio.includes('Z') && !inicio.includes('+')) {
+          fechaInicio = new Date(inicio.replace(' ', 'T') + 'Z');
+        } else {
+          fechaInicio = new Date(inicio);
+        }
+      } else {
+        fechaInicio = new Date(inicio);
+      }
+
+      let fechaFin;
+      if (fin) {
+        if (typeof fin === 'string') {
+          if (!fin.includes('Z') && !fin.includes('+')) {
+            fechaFin = new Date(fin.replace(' ', 'T') + 'Z');
+          } else {
+            fechaFin = new Date(fin);
+          }
+        } else {
+          fechaFin = new Date(fin);
+        }
+      } else {
+        fechaFin = new Date();
+      }
+
+      const diffMs = fechaFin - fechaInicio;
+
+      // Si la diferencia es negativa, mostrar 0:00
+      if (diffMs < 0) {
+        return '0:00';
+      }
+
+      const diffMins = Math.floor(diffMs / 60000);
+      const diffSecs = Math.floor((diffMs % 60000) / 1000);
+      return `${diffMins}:${diffSecs.toString().padStart(2, '0')}`;
+    }
+
+    // Iniciar cronómetro para un pedido
+    function iniciarCronometroPedido(pedidoId, fechaInicio) {
+      // Limpiar cronómetro anterior si existe
+      if (cronometrosPedidos[pedidoId]) {
+        clearInterval(cronometrosPedidos[pedidoId]);
+      }
+
+      cronometrosPedidos[pedidoId] = setInterval(() => {
+        const elemento = document.getElementById(`tiempo-pedido-${pedidoId}`);
+        if (elemento) {
+          const valorSpan = elemento.querySelector('.tiempo-valor');
+          if (valorSpan) {
+            valorSpan.textContent = calcularTiempoTranscurrido(fechaInicio);
+          }
+        } else {
+          // Si el elemento ya no existe, limpiar el intervalo
+          clearInterval(cronometrosPedidos[pedidoId]);
+          delete cronometrosPedidos[pedidoId];
+        }
+      }, 1000);
+    }
+
+    // Detener todos los cronómetros
+    function detenerTodosCronometros() {
+      Object.keys(cronometrosPedidos).forEach(id => {
+        clearInterval(cronometrosPedidos[id]);
+      });
+      cronometrosPedidos = {};
+    }
+
+    // Volver desde precuenta
+    function volverDesdePrecuenta() {
+      detenerTodosCronometros();
+      mostrarPanel('panelServicio');
+    }
+
+    // Pedir cuenta desde precuenta
+    async function pedirCuentaDesdePrecuenta() {
+      if (!precuentaData || !precuentaData.todosEntregados) {
+        return;
+      }
+
+      // Determinar si hay pago parcial
+      const hayPagoParcial = precuentaData.totalCobrado > 0 && precuentaData.totalPendiente > 0;
+      const montoMostrar = hayPagoParcial ? precuentaData.totalPendiente : precuentaData.total;
+      const tituloModal = hayPagoParcial ? '¿Pedir cuenta del resto?' : '¿Pedir la cuenta?';
+      const mensajeModal = hayPagoParcial 
+        ? 'El mozo se acercará para cobrar los items pendientes.'
+        : 'El mozo se acercará con el detalle de tu consumo para realizar el pago.';
+
+      // Mostrar modal de confirmacion
+      const confirmado = await mostrarModal({
+        icono: '💳',
+        titulo: tituloModal,
+        mensaje: mensajeModal,
+        detalle: `Total a pagar: S/. ${montoMostrar.toFixed(2)}`,
+        textoConfirmar: 'Sí, pedir cuenta',
+        textoCancelar: 'Cancelar',
+        colorBoton: 'verde'
+      });
+
+      if (confirmado) {
+        // Volver al panel de servicio y crear alerta de cuenta
+        volverDesdePrecuenta();
+        crearAlerta('pedir_cuenta');
+      }
+    }
+
+    // Función auxiliar para mostrar paneles
+    function mostrarPanel(panelId) {
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      const panel = document.getElementById(panelId);
+      if (panel) {
+        panel.classList.add('active');
+      }
+    }
+
+    // Manejar eventos de WebSocket para precuenta
+    function manejarEventoPrecuenta(evento, data) {
+      console.log('🔔 manejarEventoPrecuenta llamada:', evento, data);
+
+      if (!sesionActual || !mesaActual) {
+        console.log('⚠️ No hay sesión o mesa activa');
+        return;
+      }
+
+      console.log('📍 Datos actuales:', {
+        mesa_id: mesaActual.mesa_id,
+        sesion_id: sesionActual.id
+      });
+
+      // Verificar si el evento es de nuestra mesa o sesión
+      const esNuestraMesa = data.mesa_id && data.mesa_id === mesaActual.mesa_id;
+      const esNuestraSesion = data.sesion_id && data.sesion_id === sesionActual.id;
+
+      console.log('🔍 Verificación:', { esNuestraMesa, esNuestraSesion });
+
+      // Para eventos de items/pedidos, verificar por mesa (más confiable)
+      if (!esNuestraMesa && !esNuestraSesion) {
+        console.log('❌ Evento no es de nuestra mesa/sesión, ignorando');
+        return;
+      }
+
+      console.log('✅ Evento es para nosotros, procesando...');
+
+      const timestamp = data.timestamp || Date.now();
+
+      if (evento === 'nuevo_pedido' || evento === 'pedido_creado') {
+        if (timestamp > ultimaVistaPrecuenta) {
+          contadorNuevosItems += (data.cantidad_items || 1);
+          actualizarBadgePrecuenta();
+        }
+        cargarPrecuenta();
+      }
+
+      if (evento === 'pedido_actualizado' || evento === 'item_actualizado' || 
+          evento === 'pedido_cancelado' || evento === 'pedido_cortesia' ||
+          evento === 'pedido_urgente' ||
+          evento === 'item_devuelto') {
+        if (timestamp > ultimaVistaPrecuenta) {
+          contadorCambiosEstado++;
+          actualizarBadgePrecuenta();
+        }
+
+        // Recargar precuenta
+        cargarPrecuenta().then(() => {
+          // Si estamos viendo la precuenta, actualizar en tiempo real
+          const panelPrecuenta = document.getElementById('panelPrecuenta');
+          if (panelPrecuenta && panelPrecuenta.classList.contains('active')) {
+            console.log('🔄 Re-renderizando precuenta...');
+            renderizarPrecuenta();
+          }
+        });
+      }
+    }
+
+    // Cargar precuenta al iniciar sesión
+    const originalAbrirSesion = window.abrirSesion;
+    if (typeof abrirSesion === 'function') {
+      // Se sobrescribirá cuando la sesión inicie
+    }
+
+    // Cargar precuenta después de verificar mesa (modificar la función existente)
+    const originalMostrarPanelServicio = function() {
+      // Cargar precuenta después de mostrar el panel de servicio
+      setTimeout(() => {
+        if (sesionActual) {
+          ultimaVistaPrecuenta = parseInt(localStorage.getItem('ultimaVistaPrecuenta_' + sesionActual.id) || '0');
+          cargarPrecuenta();
+        }
+      }, 500);
+    };
+
+    // Hook para cargar precuenta cuando se muestra el panel de servicio
+    const observerPanelServicio = new MutationObserver((mutations) => {
+      mutations.forEach((mutation) => {
+        if (mutation.target.id === 'panelServicio' && mutation.target.classList.contains('active')) {
+          if (sesionActual) {
+            cargarPrecuenta();
+          }
+        }
+      });
+    });
+
+    // Observar cambios en el panel de servicio
+    document.addEventListener('DOMContentLoaded', () => {
+      const panelServicio = document.getElementById('panelServicio');
+      if (panelServicio) {
+        observerPanelServicio.observe(panelServicio, { attributes: true, attributeFilter: ['class'] });
+      }
+    });
+
+    // =====================================================
+    // CIERRE AUTOMATICO DE SESION
+    // =====================================================
+
+    let cierreAutomaticoTimer = null;
+    let cierreCountdownInterval = null;
+    let cierreSegundosRestantes = 45;
+    const TIEMPO_CIERRE_SEGUNDOS = 45;
+    let cierreCanceladoPorUsuario = false;  // Nueva variable
+
+    function verificarCierreAutomatico() {
+      // Si el usuario ya canceló el cierre, no volver a mostrar
+      if (cierreCanceladoPorUsuario) {
+        console.log('⏸️ Cierre: Usuario ya canceló, no mostrar de nuevo');
+        return;
+      }
+
+      // Verificar si todo esta pagado
+      if (!precuentaData || cierreAutomaticoTimer) return;
+
+      const todosPagados = precuentaData.totalPendiente <= 0 && 
+                           precuentaData.totalCobrado > 0 &&
+                           precuentaData.cantidadItems > 0;
+
+      if (!todosPagados) {
+        console.log('⏳ Cierre: No todo está pagado aún');
+        return;
+      }
+
+      // Verificar que haya cobros
+      if (!precuentaData.cobros || precuentaData.cobros.length === 0) {
+        console.log('⏳ Cierre: No hay cobros registrados');
+        return;
+      }
+
+      // Verificar que TODOS los cobros tengan comprobante emitido
+        const todosConComprobante = precuentaData.cobros.every(c => c.comprobante_id != null);
+        if (!todosConComprobante) {
+          console.log('⏳ Cierre: Faltan comprobantes por emitir');
+          return;
+        }
+
+        // ✅ NUEVO: Verificar que TODOS los comprobantes estén ENTREGADOS
+        const todosEntregados = precuentaData.cobros.every(c => c.comprobante_entregado_at != null);
+        if (!todosEntregados) {
+          console.log('⏳ Cierre: Faltan comprobantes por entregar');
+          console.log('📋 Estado de comprobantes:', precuentaData.cobros.map(c => ({
+            cobro_id: c.id,
+            comprobante_id: c.comprobante_id,
+            entregado: c.comprobante_entregado_at ? 'SÍ' : 'NO'
+          })));
+          return;
+        }
+
+        console.log('✅ Cierre: Todo pagado y TODOS los comprobantes entregados');
+        mostrarModalCierreSesion();
+      }
+
+      // Función legacy (ya no se usa - verificamos directo con comprobante_entregado_at)
+      async function verificarAlertasComprobanteYCerrar() {
+        console.log('⚠️ verificarAlertasComprobanteYCerrar legacy - no hacer nada');
+      }
+
+    function mostrarModalCierreSesion() {
+      // Evitar mostrar múltiples veces
+      if (cierreAutomaticoTimer) return;
+
+      const modal = document.getElementById('modalCierreSesion');
+      modal.style.display = 'flex';
+      modal.classList.add('visible');
+
+      cierreSegundosRestantes = TIEMPO_CIERRE_SEGUNDOS;
+      actualizarContadorCierre();
+
+      // Iniciar cuenta regresiva
+      cierreCountdownInterval = setInterval(() => {
+        cierreSegundosRestantes--;
+        actualizarContadorCierre();
+
+        if (cierreSegundosRestantes <= 0) {
+          clearInterval(cierreCountdownInterval);
+          cerrarSesionAhora();
+        }
+      }, 1000);
+
+      // Timer de respaldo
+      cierreAutomaticoTimer = setTimeout(() => {
+        cerrarSesionAhora();
+      }, TIEMPO_CIERRE_SEGUNDOS * 1000);
+    }
+
+    function actualizarContadorCierre() {
+      const countdownEl = document.getElementById('cierreCountdown');
+      const progressEl = document.getElementById('cierreProgressFill');
+
+      if (countdownEl) {
+        countdownEl.textContent = cierreSegundosRestantes;
+      }
+
+      if (progressEl) {
+        const porcentaje = (cierreSegundosRestantes / TIEMPO_CIERRE_SEGUNDOS) * 100;
+        progressEl.style.width = porcentaje + '%';
+      }
+    }
+
+    function cancelarCierreSesion() {
+      // Marcar que el usuario canceló para no volver a mostrar
+      cierreCanceladoPorUsuario = true;
+
+      // Limpiar timers
+      if (cierreAutomaticoTimer) {
+        clearTimeout(cierreAutomaticoTimer);
+        cierreAutomaticoTimer = null;
+      }
+      if (cierreCountdownInterval) {
+        clearInterval(cierreCountdownInterval);
+        cierreCountdownInterval = null;
+      }
+
+      // Ocultar modal
+      const modal = document.getElementById('modalCierreSesion');
+      modal.style.display = 'none';
+      modal.classList.remove('visible');
+
+      // Mostrar mensaje
+      const msg = document.getElementById('estadoMensaje');
+      if (msg) {
+        msg.innerHTML = '<div class="success">✅ Puedes seguir consumiendo. ¡Buen provecho!</div>';
+        setTimeout(() => { msg.innerHTML = ''; }, 4000);
+      }
+    }
+
+    async function cerrarSesionAhora() {
+      // Limpiar timers
+      if (cierreAutomaticoTimer) {
+        clearTimeout(cierreAutomaticoTimer);
+        cierreAutomaticoTimer = null;
+      }
+      if (cierreCountdownInterval) {
+        clearInterval(cierreCountdownInterval);
+        cierreCountdownInterval = null;
+      }
+
+      // Ocultar modal
+      const modal = document.getElementById('modalCierreSesion');
+      modal.style.display = 'none';
+      modal.classList.remove('visible');
+
+      try {
+        // Cerrar sesion en el servidor
+        if (sesionActual && sesionActual.id) {
+          await fetch(`${API_URL}/sesiones/${sesionActual.id}/cerrar`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' }
+          });
+        }
+      } catch (error) {
+        console.error('Error al cerrar sesion:', error);
+      }
+
+      // Limpiar datos locales
+      sesionActual = null;
+      mesaActual = null;
+      precuentaData = null;
+      localStorage.removeItem('sesionActual');
+      localStorage.removeItem('mesaActual');
+
+      // Mostrar mensaje de despedida y volver al inicio
+      mostrarPanel('panelAcceso');
+
+      // Mostrar modal de despedida
+      await mostrarModal({
+        icono: '👋',
+        titulo: '¡Hasta pronto!',
+        mensaje: 'Tu sesión ha sido cerrada. Gracias por visitarnos.',
+        textoConfirmar: 'Aceptar',
+        ocultarCancelar: true,
+        colorBoton: 'verde'
+      });
+    }
+  </script>
+
+</body>
+</html>
